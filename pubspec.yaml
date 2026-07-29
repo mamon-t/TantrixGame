@@ -1,0 +1,39 @@
+name: tantrix_game
+description: "Tantrix board game — Flutter implementation"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^2.6.1
+  just_audio: ^0.9.46
+  path_provider: ^2.1.5
+  shared_preferences: ^2.3.5
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  mockito: ^5.4.5
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - images/
+    - assets/sounds/
+
+  fonts:
+    - family: Orientir
+      fonts:
+        - asset: fonts/Orientir.otf
+    - family: FontAwesome
+      fonts:
+        - asset: fonts/Font Awesome 7 Free-Solid-900.otf
+    - family: D050000L
+      fonts:
+        - asset: fonts/D050000L.otf
