@@ -1,4 +1,4 @@
-package com.example.tantrix_game
+package com.tantrix.game
 
 import io.flutter.embedding.android.FlutterActivity
 

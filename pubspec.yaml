@@ -18,6 +18,7 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
   mockito: ^5.4.5
 
 flutter:
@@ -37,3 +38,21 @@ flutter:
     - family: D050000L
       fonts:
         - asset: fonts/D050000L.otf
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/launcher/icon_legacy.png"
+  adaptive_icon_background: "#F2F2F2"
+  adaptive_icon_foreground: "assets/launcher/ic_launcher_foreground.png"
+  adaptive_icon_monochrome: "assets/launcher/ic_launcher_monochrome.png"
+  min_sdk_android: 21
+  web:
+    generate: true
+    image_path: "assets/launcher/icon_legacy.png"
+    background_color: "#0175C2"
+    theme_color: "#0175C2"
+  windows:
+    generate: true
+    image_path: "assets/launcher/icon_legacy.png"
+    icon_size: 256
