@@ -166,36 +166,61 @@ class _PuzzleScreenState extends ConsumerState<PuzzleScreen> {
             ),
           ),
           // hand
-          Container(
-            height: 120,
-            color: Colors.grey.shade900,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (_hand.isEmpty)
-                  const Text('Все фишки разложены!', style: TextStyle(color: Colors.white, fontSize: 18))
-                else
-                  ...List.generate(_hand.length, (i) {
-                    final tile = _hand[i];
-                    return GestureDetector(
-                      onTap: () {
-                        _selectedIndex = i;
-                        _tentative = null;
-                        setState(() {});
-                      },
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 3),
-                        padding: const EdgeInsets.all(2),
-                        decoration: BoxDecoration(
-                          border: Border.all(color: _selectedIndex == i ? Colors.amber : Colors.grey.shade700, width: _selectedIndex == i ? 3 : 1),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: SizedBox(width: 70, height: 60, child: Image.asset(tile.assetPath, fit: BoxFit.contain)),
+          SafeArea(
+            top: false,
+            child: Container(
+              height: 112,
+              color: Colors.grey.shade900,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: _hand.isEmpty
+                  ? const Center(
+                      child: Text(
+                        'Все фишки разложены!',
+                        style: TextStyle(color: Colors.white, fontSize: 18),
                       ),
-                    );
-                  }),
-              ],
+                    )
+                  : LayoutBuilder(
+                      builder: (context, constraints) {
+                        final handWidth = constraints.maxWidth;
+                        return SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(minWidth: handWidth),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                ...List.generate(_hand.length, (i) {
+                                  final tile = _hand[i];
+                                  return GestureDetector(
+                                    onTap: () {
+                                      _selectedIndex = i;
+                                      _tentative = null;
+                                      setState(() {});
+                                    },
+                                    child: Container(
+                                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                                      padding: const EdgeInsets.all(2),
+                                      decoration: BoxDecoration(
+                                        border: Border.all(color: _selectedIndex == i ? Colors.amber : Colors.grey.shade700, width: _selectedIndex == i ? 3 : 1),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: SizedBox(
+                                        width: 70,
+                                        height: 60,
+                                        child: Image.asset(
+                                          tile.assetPath,
+                                          fit: BoxFit.contain,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
             ),
           ),
         ],

@@ -11,11 +11,25 @@ import '../validators/placement_validator.dart';
 import 'widgets/hex_grid_painter.dart';
 import 'controllers/game_controller.dart';
 
-class GameScreen extends ConsumerWidget {
+class GameScreen extends ConsumerStatefulWidget {
   const GameScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<GameScreen> createState() => _GameScreenState();
+}
+
+class _GameScreenState extends ConsumerState<GameScreen> {
+  final TransformationController _boardController = TransformationController();
+  Size _lastFitContent = Size.zero;
+
+  @override
+  void dispose() {
+    _boardController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final controller = ref.read(gameControllerProvider.notifier);
     final state = ref.watch(gameControllerProvider);
     final hexSize = GameConstants.getHexSize(context);
@@ -161,76 +175,128 @@ class GameScreen extends ConsumerWidget {
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final size =
+                final viewport =
                     Size(constraints.maxWidth, constraints.maxHeight);
-                final center = Offset(size.width / 2, size.height / 2);
 
-                return GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTapUp: (details) {
-                    final localPos = details.localPosition - center;
-                    final hexPos = HexMath.fromPixel(
-                      localPos.dx,
-                      localPos.dy,
-                      hexSize,
-                    );
-                    if (tapPositions.contains(hexPos)) {
-                      controller.onHexTap(hexPos);
-                    }
-                  },
-                  child: CustomPaint(
-                    painter: HexGridPainter(
-                      validPositions: allPositions,
-                      niches: niches,
-                      hexSize: hexSize,
-                    ),
-                    child: Stack(
-                      children: [
-                        ...state.board.entries.map((entry) {
-                          final pixel =
-                              HexMath.toPixel(entry.key, hexSize);
-                          return Positioned(
-                            left: center.dx + pixel.x,
-                            top: center.dy + pixel.y,
-                            child: Transform.translate(
-                              offset: Offset(
-                                -hexSize,
-                                -hexSize * GameConstants.tileAspectRatio,
-                              ),
-                              child: _buildTileWidget(
-                                entry.value,
-                                hexSize * 2,
-                                context,
-                              ),
-                            ),
-                          );
-                        }),
-                        if (tentativeTile != null)
-                          Positioned(
-                            left: center.dx +
-                                HexMath.toPixel(
-                                        tentativeTile.position, hexSize)
-                                    .x,
-                            top: center.dy +
-                                HexMath.toPixel(
-                                        tentativeTile.position, hexSize)
-                                    .y,
-                            child: Transform.translate(
-                              offset: Offset(
-                                -hexSize,
-                                -hexSize * GameConstants.tileAspectRatio,
-                              ),
-                              child: Opacity(
-                                opacity: 0.8,
-                                child: _buildTileWidget(
-                                  tentativeTile,
-                                  hexSize * 2,
-                                  context,
+                // Границы кластера из всех позиций (занятых и пустых соседей)
+                var minX = 0.0, maxX = 0.0, minY = 0.0, maxY = 0.0;
+                var first = true;
+                void include(HexPosition p) {
+                  final px = HexMath.toPixel(p, hexSize);
+                  if (first) {
+                    minX = maxX = px.x;
+                    minY = maxY = px.y;
+                    first = false;
+                  } else {
+                    minX = min(minX, px.x);
+                    maxX = max(maxX, px.x);
+                    minY = min(minY, px.y);
+                    maxY = max(maxY, px.y);
+                  }
+                }
+
+                for (final pos in allPositions.keys) {
+                  include(pos);
+                }
+                if (tentativeTile != null) {
+                  include(tentativeTile.position);
+                }
+
+                final contentW = (maxX - minX) + 2 * hexSize;
+                final contentH =
+                    (maxY - minY) + 2 * hexSize * GameConstants.tileAspectRatio;
+                final childW = max(viewport.width, contentW);
+                final childH = max(viewport.height, contentH);
+                final boardCenter = Offset(childW / 2, childH / 2);
+
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted) return;
+                  _maybeFitBoard(
+                    contentW: contentW,
+                    contentH: contentH,
+                    viewportW: viewport.width,
+                    viewportH: viewport.height,
+                  );
+                });
+
+                return InteractiveViewer(
+                  transformationController: _boardController,
+                  constrained: false,
+                  minScale: 0.2,
+                  maxScale: 3.0,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTapUp: (details) {
+                      final localPos = details.localPosition - boardCenter;
+                      final hexPos = HexMath.fromPixel(
+                        localPos.dx,
+                        localPos.dy,
+                        hexSize,
+                      );
+                      if (tapPositions.contains(hexPos)) {
+                        controller.onHexTap(hexPos);
+                      }
+                    },
+                    child: SizedBox(
+                      width: childW,
+                      height: childH,
+                      child: CustomPaint(
+                        painter: HexGridPainter(
+                          validPositions: allPositions,
+                          niches: niches,
+                          hexSize: hexSize,
+                        ),
+                        child: Stack(
+                          children: [
+                            ...state.board.entries.map((entry) {
+                              final pixel =
+                                  HexMath.toPixel(entry.key, hexSize);
+                              return Positioned(
+                                left: boardCenter.dx + pixel.x,
+                                top: boardCenter.dy + pixel.y,
+                                child: Transform.translate(
+                                  offset: Offset(
+                                    -hexSize,
+                                    -hexSize *
+                                        GameConstants.tileAspectRatio,
+                                  ),
+                                  child: _buildTileWidget(
+                                    entry.value,
+                                    hexSize * 2,
+                                    context,
+                                  ),
+                                ),
+                              );
+                            }),
+                            if (tentativeTile != null)
+                              Positioned(
+                                left: boardCenter.dx +
+                                    HexMath.toPixel(
+                                            tentativeTile.position, hexSize)
+                                        .x,
+                                top: boardCenter.dy +
+                                    HexMath.toPixel(
+                                            tentativeTile.position, hexSize)
+                                        .y,
+                                child: Transform.translate(
+                                  offset: Offset(
+                                    -hexSize,
+                                    -hexSize *
+                                        GameConstants.tileAspectRatio,
+                                  ),
+                                  child: Opacity(
+                                    opacity: 0.8,
+                                    child: _buildTileWidget(
+                                      tentativeTile,
+                                      hexSize * 2,
+                                      context,
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
-                          ),
-                      ],
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 );
@@ -239,135 +305,208 @@ class GameScreen extends ConsumerWidget {
           ),
 
           // РУКА ИГРОКА
-          Container(
-            height: 130,
-            color: Colors.grey.shade900,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                ...List.generate(state.currentHand.length, (index) {
-                  final isSelected = controller.selectedHandIndex == index;
-                  final tile = state.currentHand[index];
-                  final colorsString = tile.edges
-                      .map((e) => e.name.substring(0, 1).toUpperCase())
-                      .join('');
-                  final tooltipText =
-                      'Фишка #${tile.number}\nСхема: ${tile.scheme}\nЦвета: $colorsString';
+          SafeArea(
+            top: false,
+            child: Container(
+              height: 132,
+              color: Colors.grey.shade900,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, handConstraints) {
+                        final handWidth = handConstraints.maxWidth;
+                        return SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(minWidth: handWidth),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                ...List.generate(
+                                    state.currentHand.length, (index) {
+                                  final isSelected =
+                                      controller.selectedHandIndex == index;
+                                  final tile = state.currentHand[index];
+                                  final colorsString = tile.edges
+                                      .map((e) =>
+                                          e.name.substring(0, 1).toUpperCase())
+                                      .join('');
+                                  final tooltipText =
+                                      'Фишка #${tile.number}\nСхема: ${tile.scheme}\nЦвета: $colorsString';
 
-                  return Tooltip(
-                    message: tooltipText,
-                    waitDuration: const Duration(milliseconds: 300),
-                    preferBelow: false,
-                    child: GestureDetector(
-                      onTap: () => controller.selectTile(index),
-                      child: MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        child: Container(
-                          margin:
-                              const EdgeInsets.symmetric(horizontal: 4),
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? Colors.amber.shade100
-                                : Colors.transparent,
-                            border: Border.all(
-                              color: isSelected
-                                  ? Colors.amber
-                                  : Colors.grey.shade700,
-                              width: isSelected ? 3 : 1,
-                            ),
-                            borderRadius: BorderRadius.circular(8),
-                            boxShadow: isSelected
-                                ? [
-                                    BoxShadow(
-                                      color: Colors.amber.withValues(
-                                          alpha: 0.5),
-                                      blurRadius: 8,
-                                      spreadRadius: 2,
+                                  return Tooltip(
+                                    message: tooltipText,
+                                    waitDuration:
+                                        const Duration(milliseconds: 300),
+                                    preferBelow: false,
+                                    child: GestureDetector(
+                                      onTap: () =>
+                                          controller.selectTile(index),
+                                      child: MouseRegion(
+                                        cursor: SystemMouseCursors.click,
+                                        child: Container(
+                                          margin: const EdgeInsets.symmetric(
+                                              horizontal: 4),
+                                          padding: const EdgeInsets.all(4),
+                                          decoration: BoxDecoration(
+                                            color: isSelected
+                                                ? Colors.amber.shade100
+                                                : Colors.transparent,
+                                            border: Border.all(
+                                              color: isSelected
+                                                  ? Colors.amber
+                                                  : Colors.grey.shade700,
+                                              width: isSelected ? 3 : 1,
+                                            ),
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                            boxShadow: isSelected
+                                                ? [
+                                                    BoxShadow(
+                                                      color: Colors.amber
+                                                          .withValues(
+                                                              alpha: 0.5),
+                                                      blurRadius: 8,
+                                                      spreadRadius: 2,
+                                                    ),
+                                                  ]
+                                                : null,
+                                          ),
+                                          child: SizedBox(
+                                            width: 90,
+                                            height: 80,
+                                            child: Image.asset(
+                                              tile.assetPath,
+                                              fit: BoxFit.contain,
+                                              errorBuilder: (context, error,
+                                                      stackTrace) =>
+                                                  Container(
+                                                color: Colors.blue.shade200,
+                                                child: Center(
+                                                  child: Text(
+                                                    '${tile.number}',
+                                                    style: const TextStyle(
+                                                      fontSize: 20,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
                                     ),
-                                  ]
-                                : null,
-                          ),
-                          child: SizedBox(
-                            width: 90,
-                            height: 80,
-                            child: Image.asset(
-                              tile.assetPath,
-                              fit: BoxFit.contain,
-                              errorBuilder:
-                                  (context, error, stackTrace) =>
-                                      Container(
-                                color: Colors.blue.shade200,
-                                child: Center(
-                                  child: Text(
-                                    '${tile.number}',
-                                    style: const TextStyle(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ),
+                                  );
+                                }),
+                              ],
                             ),
                           ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      IconButton(
+                        icon: const Icon(
+                          Icons.rotate_right,
+                          color: Colors.white,
+                          size: 24,
                         ),
+                        padding: EdgeInsets.zero,
+                        constraints:
+                            const BoxConstraints(minWidth: 40, minHeight: 36),
+                        onPressed: controller.rotateTentativeTile,
                       ),
-                    ),
-                  );
-                }),
-                const SizedBox(width: 16),
-                Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    IconButton(
-                      icon: const Icon(
-                        Icons.rotate_right,
-                        color: Colors.white,
-                        size: 32,
+                      const SizedBox(height: 2),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ElevatedButton(
+                            onPressed: controller.confirmMove,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.green,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(40, 30),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 10),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            child: const Text('OK',
+                                style: TextStyle(fontSize: 13)),
+                          ),
+                          const SizedBox(width: 4),
+                          ElevatedButton(
+                            onPressed: controller.cancelMove,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.red,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(40, 30),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 10),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            child: const Text('X',
+                                style: TextStyle(fontSize: 13)),
+                          ),
+                        ],
                       ),
-                      onPressed: controller.rotateTentativeTile,
-                    ),
-                    const SizedBox(height: 4),
-                    ElevatedButton(
-                      onPressed: controller.confirmMove,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.green,
-                        foregroundColor: Colors.white,
-                      ),
-                      child: const Text('OK',
-                          style: TextStyle(fontSize: 16)),
-                    ),
-                    const SizedBox(height: 4),
-                    ElevatedButton(
-                      onPressed: controller.cancelMove,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.red,
-                        foregroundColor: Colors.white,
-                      ),
-                      child: const Text('X',
-                          style: TextStyle(fontSize: 16)),
-                    ),
-                    if (state.currentStep != TurnStep.freeMove) ...[
-                      const SizedBox(height: 4),
-                      ElevatedButton(
-                        onPressed: controller.skipStep,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.grey.shade600,
-                          foregroundColor: Colors.white,
+                      if (state.currentStep != TurnStep.freeMove) ...[
+                        const SizedBox(height: 2),
+                        ElevatedButton(
+                          onPressed: controller.skipStep,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.grey.shade600,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(48, 24),
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 10),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          child: const Text('Skip',
+                              style: TextStyle(fontSize: 11)),
                         ),
-                        child: const Text('Skip',
-                            style: TextStyle(fontSize: 12)),
-                      ),
+                      ],
                     ],
-                  ],
-                ),
-              ],
+                  ),
+                ],
+              ),
             ),
           ),
         ],
       ),
     );
+  }
+
+  /// Автоподгонка поля: когда кластер выходит за экран, вписываем его в экран.
+  void _maybeFitBoard({
+    required double contentW,
+    required double contentH,
+    required double viewportW,
+    required double viewportH,
+  }) {
+    final fits = contentW <= viewportW && contentH <= viewportH;
+    if (fits) {
+      _lastFitContent = Size(contentW, contentH);
+      return;
+    }
+    final grew = contentW > _lastFitContent.width ||
+        contentH > _lastFitContent.height;
+    if (!grew) return;
+    _lastFitContent = Size(contentW, contentH);
+
+    final scale = min(viewportW / contentW, viewportH / contentH)
+        .clamp(0.2, 1.0);
+    final tx = (viewportW - contentW * scale) / 2;
+    final ty = (viewportH - contentH * scale) / 2;
+    _boardController.value =
+        Matrix4.diagonal3Values(scale, scale, 1)..setTranslationRaw(tx, ty, 0);
   }
 
   void _showGameOver(BuildContext context, GameState state) {
