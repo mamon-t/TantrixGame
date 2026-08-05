@@ -8,15 +8,20 @@ class HexGridPainter extends CustomPainter {
   final Set<HexPosition> niches;
   final double hexSize;
 
+  /// Точка в координатах холста, соответствующая позиции (0,0) сетки.
+  /// По умолчанию — центр холста.
+  final Offset? origin;
+
   HexGridPainter({
     required this.validPositions,
     required this.niches,
     required this.hexSize,
+    this.origin,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
+    final center = origin ?? Offset(size.width / 2, size.height / 2);
     final paint = Paint()
       ..color = Colors.grey.shade800
       ..style = PaintingStyle.stroke
@@ -76,6 +81,7 @@ class HexGridPainter extends CustomPainter {
   bool shouldRepaint(covariant HexGridPainter oldDelegate) {
     return oldDelegate.validPositions != validPositions ||
            oldDelegate.niches != niches ||
-           oldDelegate.hexSize != hexSize;
+           oldDelegate.hexSize != hexSize ||
+           oldDelegate.origin != origin;
   }
 }

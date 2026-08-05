@@ -255,11 +255,12 @@ class GameController extends StateNotifier<GameState> {
     _maybeStartAI();
   }
 
-  void _advanceStep() {
+  void _advanceStep({bool force = false}) {
     if (state.phase == GamePhase.ended) return;
 
-    // Если на шаге ниш и есть чем закрыть — остаёмся
-    if ((state.currentStep == TurnStep.nicheFill1 ||
+    // Если на шаге ниш и есть чем закрыть — остаёмся (кроме принудительного skip)
+    if (!force &&
+        (state.currentStep == TurnStep.nicheFill1 ||
             state.currentStep == TurnStep.nicheFill2) &&
         _hasFillableNiche()) {
       return;
@@ -331,7 +332,7 @@ class GameController extends StateNotifier<GameState> {
     errorMessage = null;
     tentativeTile = null;
     selectedHandIndex = null;
-    _advanceStep();
+    _advanceStep(force: true);
     _maybeStartAI();
   }
 }

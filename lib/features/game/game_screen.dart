@@ -219,7 +219,12 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                     (maxY - minY) + 2 * hexSize * GameConstants.tileAspectRatio;
                 final childW = max(viewport.width, contentW);
                 final childH = max(viewport.height, contentH);
-                final boardCenter = Offset(childW / 2, childH / 2);
+
+                // Начало координат сетки в холсте: центр кластера = центр холста
+                final contentOrigin = Offset(
+                  childW / 2 - (minX + maxX) / 2,
+                  childH / 2 - (minY + maxY) / 2,
+                );
 
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (!mounted) return;
@@ -234,12 +239,12 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                 return InteractiveViewer(
                   transformationController: _boardController,
                   constrained: false,
-                  minScale: 0.2,
+                  minScale: 0.1,
                   maxScale: 3.0,
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTapUp: (details) {
-                      final localPos = details.localPosition - boardCenter;
+                      final localPos = details.localPosition - contentOrigin;
                       final hexPos = HexMath.fromPixel(
                         localPos.dx,
                         localPos.dy,
@@ -257,6 +262,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                           validPositions: allPositions,
                           niches: niches,
                           hexSize: hexSize,
+                          origin: contentOrigin,
                         ),
                         child: Stack(
                           children: [
@@ -264,8 +270,8 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                               final pixel =
                                   HexMath.toPixel(entry.key, hexSize);
                               return Positioned(
-                                left: boardCenter.dx + pixel.x,
-                                top: boardCenter.dy + pixel.y,
+                                left: contentOrigin.dx + pixel.x,
+                                top: contentOrigin.dy + pixel.y,
                                 child: Transform.translate(
                                   offset: Offset(
                                     -hexSize,
@@ -282,11 +288,11 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                             }),
                             if (tentativeTile != null)
                               Positioned(
-                                left: boardCenter.dx +
+                                left: contentOrigin.dx +
                                     HexMath.toPixel(
                                             tentativeTile.position, hexSize)
                                         .x,
-                                top: boardCenter.dy +
+                                top: contentOrigin.dy +
                                     HexMath.toPixel(
                                             tentativeTile.position, hexSize)
                                         .y,
@@ -506,6 +512,10 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     final fits = contentW <= viewportW && contentH <= viewportH;
     if (fits) {
       _lastFitContent = Size(contentW, contentH);
+      // Возврат из устаревшего зума (например, после поворота экрана).
+      if (_boardController.value.getMaxScaleOnAxis() < 0.999) {
+        _boardController.value = Matrix4.identity();
+      }
       return;
     }
     final grew = contentW > _lastFitContent.width ||
@@ -514,7 +524,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     _lastFitContent = Size(contentW, contentH);
 
     final scale = min(viewportW / contentW, viewportH / contentH)
-        .clamp(0.2, 1.0);
+        .clamp(0.1, 1.0);
     final tx = (viewportW - contentW * scale) / 2;
     final ty = (viewportH - contentH * scale) / 2;
     _boardController.value =
