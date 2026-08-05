@@ -113,7 +113,6 @@ class _GameScreenState extends ConsumerState<GameScreen> {
             child: Column(
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Row(
                       children: [
@@ -129,13 +128,22 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                         ),
                       ],
                     ),
-                    Text(
-                      '${state.currentPlayer.name}: ${stepLabels[state.currentStep]}',
-                      style: const TextStyle(color: Colors.amber, fontSize: 13),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${state.currentPlayer.name}: ${stepLabels[state.currentStep]}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            color: Colors.amber, fontSize: 13),
+                      ),
                     ),
+                    const SizedBox(width: 8),
                     Text(
                       'Ход: ${state.turnNumber}',
-                      style: const TextStyle(color: Colors.white70, fontSize: 13),
+                      style: const TextStyle(
+                          color: Colors.white70, fontSize: 13),
                     ),
                   ],
                 ),
@@ -154,12 +162,16 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                           ),
                         ),
                         const SizedBox(width: 4),
-                        Text(
-                          '${p.name}: ${Scoring.scoreForColor(p.color!, state.board)}',
-                          style: TextStyle(
-                            color: p.displayColor,
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
+                        Flexible(
+                          child: Text(
+                            '${p.name}: ${Scoring.scoreForColor(p.color!, state.board)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: p.displayColor,
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 16),

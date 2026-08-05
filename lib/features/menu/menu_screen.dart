@@ -118,21 +118,24 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                   const SizedBox(height: 32),
 
                   // Имя игрока
-                  SizedBox(
-                    width: 300,
-                    child: TextField(
-                      controller: _nameController,
-                      decoration: InputDecoration(
-                        //labelText: 'Ваше имя',
-                        filled: true,
-                        fillColor: Colors.white.withValues(alpha: 0.9),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 360),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: TextField(
+                        controller: _nameController,
+                        decoration: InputDecoration(
+                          //labelText: 'Ваше имя',
+                          filled: true,
+                          fillColor: Colors.white.withValues(alpha: 0.9),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          prefixIcon: const Icon(Icons.person),
                         ),
-                        prefixIcon: const Icon(Icons.person),
+                        onChanged: (v) =>
+                            ref.read(playerNameProvider.notifier).state = v,
                       ),
-                      onChanged: (v) =>
-                          ref.read(playerNameProvider.notifier).state = v,
                     ),
                   ),
                   const SizedBox(height: 32),
@@ -188,20 +191,23 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
   Widget _menuButton(String label, IconData icon, VoidCallback onTap) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
-      child: SizedBox(
-        width: 300,
-        height: 52,
-        child: ElevatedButton.icon(
-          icon: Icon(icon, size: 24),
-          label: Text(label, style: const TextStyle(fontSize: 18)),
-          onPressed: onTap,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.amber.shade700,
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: SizedBox(
+          width: double.infinity,
+          height: 52,
+          child: ElevatedButton.icon(
+            icon: Icon(icon, size: 24),
+            label: Text(label, style: const TextStyle(fontSize: 18)),
+            onPressed: onTap,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.amber.shade700,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              elevation: 4,
             ),
-            elevation: 4,
           ),
         ),
       ),
