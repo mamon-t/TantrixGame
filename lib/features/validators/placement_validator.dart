@@ -131,6 +131,28 @@ class PlacementValidator {
     return false;
   }
 
+  /// Ниши, которые данная фишка может закрыть (перебором всех 6 поворотов).
+  /// Используется в пасьянсе: если список непуст, фишку нужно класть только
+  /// в один из этих forced-мест; если пуст — разрешён свободный ход.
+  static Set<HexPosition> forcedSpacesForTile({
+    required Tile tile,
+    required Map<HexPosition, BoardTile> board,
+  }) {
+    final niches = findNiches(board);
+    if (niches.isEmpty) return {};
+    final result = <HexPosition>{};
+    for (final np in niches) {
+      for (int rot = 0; rot < 6; rot++) {
+        final bt = BoardTile(tile: tile, position: np, rotation: rot);
+        if (canFillNiche(newTile: bt, board: board)) {
+          result.add(np);
+          break;
+        }
+      }
+    }
+    return result;
+  }
+
   // ---- Три ограничения (действуют пока есть банк) ----
 
   /// Ограничение 1: создаёт нишу с тремя линиями одного цвета?

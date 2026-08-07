@@ -24,6 +24,7 @@ class _PuzzleScreenState extends ConsumerState<PuzzleScreen> {
   final Map<HexPosition, BoardTile> _board = {};
   int _tilesPlaced = 0;
   int? _selectedIndex;
+  int _selectedRotation = 0;
   BoardTile? _tentative;
   final TransformationController _boardController = TransformationController();
   Size _lastFitContent = Size.zero;
@@ -47,9 +48,16 @@ class _PuzzleScreenState extends ConsumerState<PuzzleScreen> {
     _board.clear();
     _tilesPlaced = 0;
     _selectedIndex = null;
+    _selectedRotation = 0;
     _tentative = null;
     _boardController.value = Matrix4.identity();
     _lastFitContent = Size.zero;
+    setState(() {});
+  }
+
+  void _rotateSelected() {
+    if (_selectedIndex == null || _selectedIndex! >= _hand.length) return;
+    _selectedRotation = (_selectedRotation + 1) % 6;
     setState(() {});
   }
 
@@ -107,11 +115,28 @@ class _PuzzleScreenState extends ConsumerState<PuzzleScreen> {
     }
     final niches = PlacementValidator.findNiches(_board);
 
+    // Свободные ходы — любые пустые соседние позиции.
+    final freePositions = allPositions.entries
+        .where((e) => e.value)
+        .map((e) => e.key)
+        .toSet();
+
     Set<HexPosition> tapPositions;
-    if (_tilesPlaced > 0 && niches.isNotEmpty && _hand.isNotEmpty) {
+    if (_tilesPlaced > 0 &&
+        _selectedIndex != null &&
+        _selectedIndex! < _hand.length) {
+      // Принуждение действует только на выбранную фишку: если она может
+      // закрыть нишу — разрешаем ставить только туда; иначе — свободный ход.
+      final forced = PlacementValidator.forcedSpacesForTile(
+        tile: _hand[_selectedIndex!],
+        board: _board,
+      );
+      tapPositions = forced.isNotEmpty ? forced : freePositions;
+    } else if (_tilesPlaced > 0 && niches.isNotEmpty && _hand.isNotEmpty) {
+      // Фишка ещё не выбрана: подсвечиваем ниши как подсказку.
       tapPositions = niches;
     } else {
-      tapPositions = allPositions.entries.where((e) => e.value).map((e) => e.key).toSet();
+      tapPositions = freePositions;
     }
 
     // scores
@@ -210,18 +235,25 @@ class _PuzzleScreenState extends ConsumerState<PuzzleScreen> {
                         final bt = BoardTile(
                             tile: tile,
                             position: hex,
-                            rotation: _tentative?.rotation ?? 0);
+                            rotation: _selectedRotation);
                         if (!PlacementValidator.canPlace(
                             newTile: bt, board: _board)) return;
-                        // check forced space: if niches exist, must fill one
-                        if (_tilesPlaced > 0 &&
-                            niches.isNotEmpty &&
-                            !niches.contains(hex)) return;
+                        // forced-место: если фишка может закрыть нишу,
+                        // ставить можно только в неё, иначе — свободный ход.
+                        if (_tilesPlaced > 0) {
+                          final forced = PlacementValidator.forcedSpacesForTile(
+                            tile: tile,
+                            board: _board,
+                          );
+                          if (forced.isNotEmpty && !forced.contains(hex)) {
+                            return;
+                          }
+                        }
                         _board[hex] = bt;
                         _hand.removeAt(_selectedIndex!);
                         _tilesPlaced++;
                         _selectedIndex = null;
-                        _tentative = null;
+                        _selectedRotation = 0;
                         setState(() {});
                       }
                     },
@@ -280,47 +312,71 @@ class _PuzzleScreenState extends ConsumerState<PuzzleScreen> {
                         style: TextStyle(color: Colors.white, fontSize: 18),
                       ),
                     )
-                  : LayoutBuilder(
-                      builder: (context, constraints) {
-                        final handWidth = constraints.maxWidth;
-                        return SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(minWidth: handWidth),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                ...List.generate(_hand.length, (i) {
-                                  final tile = _hand[i];
-                                  return GestureDetector(
-                                    onTap: () {
-                                      _selectedIndex = i;
-                                      _tentative = null;
-                                      setState(() {});
-                                    },
-                                    child: Container(
-                                      margin: const EdgeInsets.symmetric(horizontal: 3),
-                                      padding: const EdgeInsets.all(2),
-                                      decoration: BoxDecoration(
-                                        border: Border.all(color: _selectedIndex == i ? Colors.amber : Colors.grey.shade700, width: _selectedIndex == i ? 3 : 1),
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                      child: SizedBox(
-                                        width: 70,
-                                        height: 60,
-                                        child: Image.asset(
-                                          tile.assetPath,
-                                          fit: BoxFit.contain,
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                }),
-                              ],
-                            ),
+                  : Row(
+                      children: [
+                        Expanded(
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              final handWidth = constraints.maxWidth;
+                              return SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: ConstrainedBox(
+                                  constraints:
+                                      BoxConstraints(minWidth: handWidth),
+                                  child: Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.center,
+                                    children: [
+                                      ...List.generate(_hand.length, (i) {
+                                        final tile = _hand[i];
+                                        return GestureDetector(
+                                          onTap: () {
+                                            _selectedIndex = i;
+                                            _selectedRotation = 0;
+                                            _tentative = null;
+                                            setState(() {});
+                                          },
+                                          child: Container(
+                                            margin: const EdgeInsets.symmetric(
+                                                horizontal: 3),
+                                            padding: const EdgeInsets.all(2),
+                                            decoration: BoxDecoration(
+                                              border: Border.all(
+                                                  color: _selectedIndex == i
+                                                      ? Colors.amber
+                                                      : Colors.grey.shade700,
+                                                  width: _selectedIndex == i
+                                                      ? 3
+                                                      : 1),
+                                              borderRadius:
+                                                  BorderRadius.circular(4),
+                                            ),
+                                            child: SizedBox(
+                                              width: 70,
+                                              height: 60,
+                                              child: Image.asset(
+                                                tile.assetPath,
+                                                fit: BoxFit.contain,
+                                              ),
+                                            ),
+                                          ),
+                                        );
+                                      }),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
                           ),
-                        );
-                      },
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.rotate_right,
+                              color: Colors.white, size: 26),
+                          tooltip: 'Повернуть',
+                          onPressed:
+                              _selectedIndex == null ? null : _rotateSelected,
+                        ),
+                      ],
                     ),
             ),
           ),
