@@ -62,6 +62,8 @@ class GameController extends StateNotifier<GameState> {
 
   void _autoSkipIfNeeded() {
     if (state.phase != GamePhase.playing) return;
+    _markOverIfNeeded();
+    if (state.phase != GamePhase.playing) return;
     if (state.currentPlayer.isAI) {
       _skipAITurn();
       return;
@@ -287,6 +289,10 @@ class GameController extends StateNotifier<GameState> {
       turnNumber: switchPlayer ? state.turnNumber + 1 : state.turnNumber,
     );
 
+    // Если после перехода ходов больше нет — завершаем игру.
+    _markOverIfNeeded();
+    if (state.phase != GamePhase.playing) return;
+
     // Авто-пропуск ниш, если нечем закрыть
     if (nextStep != TurnStep.freeMove && !_hasFillableNiche()) {
       _advanceStep();
@@ -301,11 +307,45 @@ class GameController extends StateNotifier<GameState> {
   }
 
   bool _isGameOver() {
+    // Игра завершается, когда банк пуст и ни одну оставшуюся фишку
+    // из любых рук нельзя легально выложить на свободный ход.
     if (!state.isBankEmpty) return false;
-    for (final h in state.hands) {
-      if (h.isNotEmpty) return false;
+
+    final positions = <HexPosition>{};
+    if (state.board.isEmpty) {
+      positions.add(const HexPosition(0, 0));
+    } else {
+      for (final pos in state.board.keys) {
+        for (final nb in pos.neighbors) {
+          if (!state.board.containsKey(nb)) positions.add(nb);
+        }
+      }
+    }
+    if (positions.isEmpty) positions.add(const HexPosition(0, 0));
+
+    for (final hand in state.hands) {
+      for (final tile in hand) {
+        for (final pos in positions) {
+          for (int rot = 0; rot < 6; rot++) {
+            final bt =
+                BoardTile(tile: tile, position: pos, rotation: rot);
+            if (PlacementValidator.canPlace(newTile: bt, board: state.board)) {
+              return false;
+            }
+          }
+        }
+      }
     }
     return true;
+  }
+
+  /// Переводит игру в фазу окончания, если больше нечего ходить.
+  void _markOverIfNeeded() {
+    if (state.phase != GamePhase.playing) return;
+    if (_isGameOver()) {
+      _audio?.playGameEnd();
+      state = state.copyWith(phase: GamePhase.ended);
+    }
   }
 
   void drawTile() {
@@ -325,14 +365,15 @@ class GameController extends StateNotifier<GameState> {
     state = state.copyWith();
   }
 
-  /// Принудительно пропустить шаг (кнопка для игрока, если авто-пропуск не сработал)
+  /// Принудительно пропустить ступень (доступно игроку на любом шаге).
   void skipStep() {
     if (state.currentPlayer.isAI) return;
-    if (state.currentStep == TurnStep.freeMove) return;
+    if (state.phase == GamePhase.ended) return;
     errorMessage = null;
     tentativeTile = null;
     selectedHandIndex = null;
     _advanceStep(force: true);
+    _markOverIfNeeded();
     _maybeStartAI();
   }
 }

@@ -21,6 +21,7 @@ class GameScreen extends ConsumerStatefulWidget {
 class _GameScreenState extends ConsumerState<GameScreen> {
   final TransformationController _boardController = TransformationController();
   Size _lastFitContent = Size.zero;
+  bool _gameOverShown = false;
 
   @override
   void dispose() {
@@ -82,7 +83,8 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     }
 
     // Game over
-    if (state.phase == GamePhase.ended) {
+    if (state.phase == GamePhase.ended && !_gameOverShown) {
+      _gameOverShown = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (context.mounted) {
           _showGameOver(context, state);
@@ -326,7 +328,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
           SafeArea(
             top: false,
             child: Container(
-              height: 132,
+              height: 148,
               color: Colors.grey.shade900,
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               child: Row(
@@ -475,7 +477,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                           ),
                         ],
                       ),
-                      if (state.currentStep != TurnStep.freeMove) ...[
+                      if (!state.currentPlayer.isAI) ...[
                         const SizedBox(height: 2),
                         ElevatedButton(
                           onPressed: controller.skipStep,
